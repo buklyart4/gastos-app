@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Bolsillo · ingresos y gastos</title>
+<style>
+:root{
+  --bg:#f4f6f5; --card:#ffffff; --ink:#17201d; --muted:#65716d; --line:#e2e7e5;
+  --acc:#0f766e; --acc-2:#14b8a6; --acc-soft:#e6f4f2; --neg:#c2410c; --neg-soft:#fdeee6;
+  --ok:#15803d; --warn:#b45309; --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.05);
+  --r:16px;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0e1312; --card:#171e1c; --ink:#e7efec; --muted:#93a19c; --line:#26302d;
+    --acc:#2dd4bf; --acc-2:#14b8a6; --acc-soft:#123430; --neg:#fb923c; --neg-soft:#3a2216;
+    --ok:#4ade80; --warn:#fbbf24; --shadow:none; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top h1{flex:1;margin:0 4px;font-size:18px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{position:relative;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:12px;background:transparent;cursor:pointer}
+.icon:hover{background:var(--acc-soft)}
+.icon svg{width:22px;height:22px}
+#syncDot{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--muted);border:2px solid var(--bg)}
+#syncDot.ok{background:var(--ok)} #syncDot.pend{background:var(--warn)} #syncDot.err{background:var(--neg)}
+#btnSync.girando svg{animation:gira 1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+main{max-width:720px;margin:0 auto;padding:14px 14px 110px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.resumen{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.resumen .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.resumen .v{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}
+.mes-h{margin:18px 4px 8px;font-size:13px;font-weight:600;color:var(--muted)}
+.ingreso{display:flex;gap:14px;padding:14px;margin-bottom:10px;cursor:pointer;transition:transform .08s}
+.ingreso:active{transform:scale(.99)}
+.fecha-b{flex:none;width:52px;height:56px;border-radius:12px;background:var(--acc-soft);color:var(--acc);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.fecha-b .d{font-size:22px;font-weight:700}
+.fecha-b .m{font-size:12px;text-transform:uppercase;margin-top:3px;font-weight:600}
+.cuerpo{flex:1;min-width:0}
+.fila{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.fila strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.monto{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{font-size:13px;color:var(--muted);margin-top:6px}
+.disp{font-weight:600;color:var(--ok);white-space:nowrap}
+.disp.neg{color:var(--neg)}
+.barra{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:8px}
+.barra i{display:block;height:100%;background:linear-gradient(90deg,var(--acc-2),var(--acc));border-radius:6px}
+.barra.exceso i{background:var(--neg)}
+.vacio{text-align:center;color:var(--muted);padding:48px 20px}
+.vacio b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+.cabeza{padding:18px;margin-bottom:16px}
+.cabeza .grande{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:6px 0 2px}
+.cabeza .tri{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.cabeza .tri div{background:var(--bg);border-radius:12px;padding:10px 12px}
+.cabeza .tri .k{font-size:12px;color:var(--muted)}
+.cabeza .tri .v{font-weight:700;font-variant-numeric:tabular-nums}
+.acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 13px;cursor:pointer;font-weight:600;font-size:14px}
+.btn svg{width:17px;height:17px}
+.btn:hover{border-color:var(--acc)}
+.btn.prim{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){.btn.prim{color:#062925}}
+.btn.peligro{color:var(--neg);border-color:color-mix(in srgb,var(--neg) 35%,var(--line))}
+.btn.peligro:hover{background:var(--neg-soft)}
+.btn.chico{padding:6px 10px;font-size:13px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.h2{display:flex;justify-content:space-between;align-items:center;margin:4px 4px 8px}
+.h2 h2{font-size:15px;margin:0}
+.lista{list-style:none;margin:0;padding:0}
+.mov{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.mov:last-child{border-bottom:0}
+.mov-main{flex:1;min-width:0;cursor:pointer}
+.mov .lugar{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mov .meta{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mov-der{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.neg-t{color:var(--neg)}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chip svg{width:14px;height:14px}
+.chip.si{background:var(--acc-soft);color:var(--acc);border-color:transparent}
+.chip.no{color:var(--muted)}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:6;border:0;border-radius:18px;padding:15px 20px;background:var(--acc);color:#fff;font-weight:700;font-size:15px;box-shadow:0 6px 20px rgba(15,118,110,.35);cursor:pointer;display:flex;gap:8px;align-items:center}
+@media (prefers-color-scheme:dark){.fab{color:#062925}}
+.fab svg{width:20px;height:20px}
+.fab[hidden]{display:none}
+dialog{border:0;padding:0;border-radius:20px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:18px}
+.dlg h3{margin:0 0 14px;font-size:18px}
+.campo{display:block;margin-bottom:12px}
+.campo>span{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.campo input,.campo select,.campo textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 12px;outline:none}
+.campo input:focus,.campo select:focus,.campo textarea:focus{border-color:var(--acc)}
+.campo textarea{resize:vertical;min-height:60px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pie{display:flex;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap}
+.pie .der{display:flex;gap:8px;margin-left:auto}
+.foto-box{border:1.5px dashed var(--line);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:center}
+.foto-box img{width:64px;height:64px;object-fit:cover;border-radius:10px;background:var(--bg)}
+.foto-box .t{flex:1;font-size:13px;color:var(--muted)}
+.foto-box .bs{display:flex;gap:6px;flex-wrap:wrap}
+.visor{padding:0;display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+.visor .area{flex:1;min-height:200px;overflow:auto;background:#0b0f0e;display:grid;place-items:center}
+.visor .area img{max-width:100%;display:block}
+.visor .area .msg{color:#cbd5d1;padding:30px;text-align:center}
+.visor .barra-v{display:flex;gap:8px;flex-wrap:wrap;padding:12px;border-top:1px solid var(--line)}
+.visor .barra-v .btn:last-child{margin-left:auto}
+.sec{padding:16px;margin-bottom:14px}
+.sec h2{margin:0 0 4px;font-size:16px}
+.sec p.ay{margin:0 0 12px;color:var(--muted);font-size:13px}
+.sec .linea{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.sec .linea:first-of-type{border-top:0}
+.sec .linea span:first-child{color:var(--muted)}
+.estado{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.estado i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.estado.ok i{background:var(--ok)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 12px}
+.switch input{width:46px;height:26px;appearance:none;background:var(--line);border-radius:999px;position:relative;cursor:pointer;transition:.15s;flex:none}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch input:checked{background:var(--acc)}
+.switch input:checked::after{left:23px}
+.fila-in{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
+.fila-in .campo{margin:0;flex:1;min-width:150px}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:#17201d;color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;transition:.2s;z-index:50;max-width:calc(100vw - 30px);text-align:center}
+#toast.ver{opacity:1;transform:translateX(-50%)}
+.nota-p{font-size:12px;color:var(--muted);margin-top:8px}
+code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:13px}
+</style>
+</head>
+<body>
+<header class="top">
+  <button id="btnAtras" class="icon" hidden aria-label="Volver"></button>
+  <h1 id="titulo">Bolsillo</h1>
+  <button id="btnSync" class="icon" aria-label="Sincronizar"><span id="syncDot"></span></button>
+  <button id="btnAjustes" class="icon" aria-label="Ajustes"></button>
+</header>
+<main id="vista"></main>
+<button id="fab" class="fab"></button>
+<dialog id="dlg"></dialog>
+<dialog id="dlgFoto"></dialog>
+<dialog id="dlgConf"></dialog>
+<div id="toast" role="status"></div>
+<input type="file" id="filePick" accept="image/*" hidden>
+
+<script>
+'use strict';
+const VERSION = '1.0.0';
+
+/* ---------- íconos ---------- */
+const I = {
+  atras:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  sync:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg>',
+  ajustes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  mas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  clip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>',
+  editar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  borrar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>',
+  foto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
+  bajar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>',
+};
+
+/* ---------- utilidades ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const ahora = () => Date.now();
+const iso = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+const hoy = () => iso(new Date());
+const fechaDe = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const fLarga = s => cap(fechaDe(s).toLocaleDateString('es-CO', { weekday:'long', day:'numeric', month:'long', year:'numeric' }));
+const fCorta = s => fechaDe(s).toLocaleDateString('es-CO', { weekday:'short', day:'numeric', month:'short' }).replace(/\./g, '');
+const fMes = s => cap(fechaDe(s).toLocaleDateString('es-CO', { month:'long', year:'numeric' }));
+const fmts = {};
+const dinero = (n, mon = 'COP') => (fmts[mon] ||= new Intl.NumberFormat('es-CO', { style:'currency', currency:mon, minimumFractionDigits: mon === 'COP' ? 0 : 2, maximumFractionDigits: mon === 'COP' ? 0 : 2 })).format(n || 0);
+const tam = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1073741824).toFixed(2) + ' GB';
+const cuando = t => t ? new Date(t).toLocaleString('es-CO', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' }) : 'nunca';
+function parseMonto(s) {
+  s = String(s).replace(/[^\d.,]/g, '');
+  if (!s) return NaN;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/\.\d{3}(\.|$)/.test(s)) s = s.replace(/\./g, '');
+  return Math.round(parseFloat(s) * 100) / 100;
+}
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('ver'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('ver'), ms); }
+function estable(v) { // JSON con llaves ordenadas, para comparar
+  if (Array.isArray(v)) return '[' + v.map(estable).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + estable(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+
+/* ---------- almacenamiento local ---------- */
+const LS_DATOS = 'bolsillo.datos', LS_CFG = 'bolsillo.cfg';
+const vacio = () => ({ ingresos:{}, gastos:{}, borrados:{}, fotosBorradas:{} });
+function cargarDatos() { try { const d = JSON.parse(localStorage.getItem(LS_DATOS)); if (d && d.ingresos) return Object.assign(vacio(), d); } catch {} return vacio(); }
+function cargarCfg() {
+  const def = { owner:'', repo:'gastos-datos', branch:'main', token:'', limpieza:{ activa:false, modo:'fotos', meses:3 },
+    ultimaLimpieza:0, ultimaSync:0, ultimaCompactacion:0, pendienteCompactar:false, cambios:false, fotosSubidas:[] };
+  try { return Object.assign(def, JSON.parse(localStorage.getItem(LS_CFG)) || {}); } catch { return def; }
+}
+let D = cargarDatos();
+let C = cargarCfg();
+let LLAVE = null;
+function guardarCfg() { localStorage.setItem(LS_CFG, JSON.stringify(C)); }
+function persistir() { localStorage.setItem(LS_DATOS, JSON.stringify(D)); }
+function guardarDatos() { persistir(); C.cambios = true; guardarCfg(); estadoSync(); programarSync(); }
+
+const idb = (() => {
+  let p;
+  const abrir = () => p ||= new Promise((res, rej) => {
+    const r = indexedDB.open('bolsillo', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('fotos'); r.result.createObjectStore('kv'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const op = async (st, modo, fn) => { const db = await abrir(); return new Promise((res, rej) => {
+    const t = db.transaction(st, modo); const req = fn(t.objectStore(st));
+    t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+  return {
+    get: (st, k) => op(st, 'readonly', s => s.get(k)),
+    set: (st, k, v) => op(st, 'readwrite', s => s.put(v, k)),
+    del: (st, k) => op(st, 'readwrite', s => s.delete(k)),
+    keys: st => op(st, 'readonly', s => s.getAllKeys()),
+    clear: st => op(st, 'readwrite', s => s.clear()),
+  };
+})();
+
+/* ---------- modelo ---------- */
+const gastosDe = id => Object.values(D.gastos).filter(g => g.ingresoId === id)
+  .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0));
+function totales(ing) { const gs = gastosDe(ing.id); const gastado = gs.reduce((s, g) => s + (g.monto || 0), 0); return { gs, gastado, disponible: (ing.monto || 0) - gastado }; }
+function fotosReferenciadas() { const s = new Set(); for (const c of ['ingresos', 'gastos']) for (const r of Object.values(D[c])) if (r.foto) s.add(r.foto.id); return s; }
+function quitarFoto(r, t = ahora()) {
+  if (!r.foto) return;
+  D.fotosBorradas[r.foto.id] = t; idb.del('fotos', r.foto.id).catch(() => {});
+  r.foto = null; r.act = t; C.pendienteCompactar = true;
+}
+async function ponerFoto(r, blob, t = ahora()) {
+  if (r.foto) quitarFoto(r, t);
+  const id = uid();
+  await idb.set('fotos', id, { blob, pendiente:true, size:blob.size });
+  r.foto = { id, size:blob.size }; r.act = t;
+}
+function borrarGasto(id, t = ahora()) { const g = D.gastos[id]; if (!g) return; quitarFoto(g, t); delete D.gastos[id]; D.borrados[id] = t; }
+function borrarIngreso(id, t = ahora()) {
+  for (const g of gastosDe(id)) borrarGasto(g.id, t);
+  const i = D.ingresos[id]; if (!i) return; quitarFoto(i, t); delete D.ingresos[id]; D.borrados[id] = t;
+}
+
+/* ---------- limpieza ---------- */
+function fechaCorte(meses) { const d = new Date(); d.setMonth(d.getMonth() - meses); return iso(d); }
+function limpiarAntesDe(corte, modo) {
+  let n = 0; const t = ahora();
+  if (modo === 'fotos') {
+    for (const c of ['ingresos', 'gastos']) for (const r of Object.values(D[c])) if (r.foto && r.fecha < corte) { quitarFoto(r, t); n++; }
+  } else {
+    for (const i of Object.values(D.ingresos)) {
+      const ultima = [i.fecha, ...gastosDe(i.id).map(g => g.fecha)].sort().pop();
+      if (ultima < corte) { borrarIngreso(i.id, t); n++; }
+    }
+  }
+  if (n) { C.pendienteCompactar = true; guardarDatos(); }
+  return n;
+}
+function limpiezaAuto() {
+  const L = C.limpieza; if (!L.activa) return 0;
+  if (ahora() - C.ultimaLimpieza < 20 * 3600e3) return 0;
+  const n = limpiarAntesDe(fechaCorte(L.meses), L.modo);
+  C.ultimaLimpieza = ahora(); guardarCfg();
+  return n;
+}
+
+/* ---------- cifrado y compresión ---------- */
+const enc = new TextEncoder(), dec = new TextDecoder();
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(str) { const s = atob(str.replace(/\s/g, '')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+async function derivarLlave(pass, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name:'PBKDF2', salt, iterations:iter, hash:'SHA-256' }, base, { name:'AES-GCM', length:256 }, false, ['encrypt', 'decrypt']);
+}
+async function cifrar(bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name:'AES-GCM', iv }, LLAVE, bytes));
+  const o = new Uint8Array(13 + ct.length); o[0] = 1; o.set(iv, 1); o.set(ct, 13); return o;
+}
+async function descifrar(bytes) {
+  if (bytes[0] !== 1) throw new Error('Formato de archivo desconocido');
+  return new Uint8Array(await crypto.subtle.decrypt({ name:'AES-GCM', iv:bytes.slice(1, 13) }, LLAVE, bytes.slice(13)));
+}
+async function comprimir(u8) {
+  let z, f = 0;
+  if ('CompressionStream' in window) { z = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); f = 1; } else z = u8;
+  const o = new Uint8Array(z.length + 1); o[0] = f; o.set(z, 1); return o;
+}
+async function descomprimir(u8) {
+  if (u8[0] === 0) return u8.slice(1);
+  return new Uint8Array(await new Response(new Blob([u8.slice(1)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+function tipoImagen(b) {
+  if (b[0] === 0xFF && b[1] === 0xD8) return 'image/jpeg';
+  if (b[0] === 0x89 && b[1] === 0x50) return 'image/png';
+  if (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57) return 'image/webp';
+  return 'image/jpeg';
+}
+async function comprimirImagen(file) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation:'from-image' }); }
+  catch { src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('No pude leer esa imagen')); im.src = URL.createObjectURL(file); }); }
+  const w = src.width, h = src.height, s = Math.min(1, 1800 / Math.max(w, h));
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(src, 0, 0, cv.width, cv.height);
+  let blob = await new Promise(r => cv.toBlob(r, 'image/webp', 0.72));
+  if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.75));
+  if (file.size && file.size < blob.size && /^image\/(jpeg|webp)$/.test(file.type) && s === 1) return file; // ya estaba liviana
+  return blob;
+}
+
+/* ---------- GitHub ---------- */
+const API = 'https://api.github.com';
+async function gh(ruta, { method = 'GET', body, raw = false, permitir404 = true } = {}) {
+  const r = await fetch(`${API}/repos/${C.owner}/${C.repo}${ruta}`, {
+    method, cache:'no-store',
+    headers:{ 'Authorization':'Bearer ' + C.token, 'Accept': raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28', ...(body ? { 'Content-Type':'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 404 && permitir404) return null;
+  if (!r.ok) {
+    let m = ''; try { m = (await r.json()).message; } catch {}
+    const e = new Error(r.status === 401 ? 'El token de GitHub no es válido o venció.' : r.status === 403 ? `GitHub negó el permiso (${m}). Revisa que el token tenga "Contents: Read and write".` : `GitHub ${r.status}: ${m}`);
+    e.status = r.status; throw e;
+  }
+  if (r.status === 204) return {};
+  return raw ? new Uint8Array(await r.arrayBuffer()) : r.json();
+}
+const ref = () => '?ref=' + encodeURIComponent(C.branch);
+async function metaArchivo(p) { return gh(`/contents/${p}${ref()}`); }
+async function leerArchivo(p) {
+  const m = await metaArchivo(p); if (!m) return null;
+  let bytes;
+  if (m.content && m.encoding === 'base64') bytes = unb64(m.content);
+  else bytes = unb64((await gh(`/git/blobs/${m.sha}`, { permitir404:false })).content);
+  return { sha:m.sha, bytes, size:m.size };
+}
+async function escribirArchivo(p, bytes, sha, msg) {
+  const cuerpo = { message:msg, content:b64(bytes), branch:C.branch };
+  try {
+    return (await gh(`/contents/${p}`, { method:'PUT', body: sha ? { ...cuerpo, sha } : cuerpo, permitir404:false })).content.sha;
+  } catch (e) {
+    if (!sha && e.status === 422) { // ya existía (p. ej. un intento anterior que sí llegó)
+      const m = await metaArchivo(p);
+      if (m) return (await gh(`/contents/${p}`, { method:'PUT', body:{ ...cuerpo, sha:m.sha }, permitir404:false })).content.sha;
+    }
+    throw e;
+  }
+}
+async function borrarArchivo(p, msg) {
+  const m = await metaArchivo(p); if (!m) return false;
+  await gh(`/contents/${p}`, { method:'DELETE', body:{ message:msg, sha:m.sha, branch:C.branch } });
+  return true;
+}
+const configurado = () => !!(C.owner && C.repo && C.token && LLAVE);
+
+async function conectar(owner, repo, token, pass) {
+  const viejo = { ...C };
+  Object.assign(C, { owner, repo, token });
+  try {
+    const info = await gh('');
+    if (!info) throw new Error('No encontré ese repositorio, o el token no tiene acceso a él.');
+    if (!info.private) throw new Error('Ese repositorio es público. Para los datos usa un repositorio PRIVADO.');
+    C.branch = info.default_branch || 'main';
+    const cfg = await leerArchivo('bolsillo.json');
+    let llave;
+    if (cfg) {
+      const j = JSON.parse(dec.decode(cfg.bytes));
+      llave = await derivarLlave(pass, unb64(j.salt), j.iter);
+      LLAVE = llave;
+      try { if (dec.decode(await descifrar(unb64(j.check))) !== 'bolsillo-ok') throw 0; }
+      catch { throw new Error('La contraseña no coincide con la de los datos que ya están en ese repositorio.'); }
+    } else {
+      const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 310000;
+      llave = await derivarLlave(pass, salt, iter); LLAVE = llave;
+      const check = b64(await cifrar(enc.encode('bolsillo-ok')));
+      await escribirArchivo('bolsillo.json', enc.encode(JSON.stringify({ app:'bolsillo', v:1, salt:b64(salt), iter, check }, null, 2)), null, 'Configurar Bolsillo');
+    }
+    await idb.set('kv', 'llave', llave);
+    C.cambios = true; guardarCfg();
+  } catch (e) {
+    LLAVE = await idb.get('kv', 'llave').catch(() => null) || null;
+    Object.assign(C, viejo); guardarCfg();
+    throw e;
+  }
+}
+async function desconectar() { C.token = ''; LLAVE = null; await idb.del('kv', 'llave'); guardarCfg(); estadoSync(); }
+
+/* ---------- sincronización ---------- */
+let sincronizando = false, otraVez = false, tSync = null, errorSync = '';
+function programarSync() { if (!configurado()) return; clearTimeout(tSync); tSync = setTimeout(() => sincronizar(), 2500); }
+function estadoSync() {
+  const dot = $('#syncDot'), b = $('#btnSync');
+  b.classList.toggle('girando', sincronizando);
+  dot.className = !configurado() ? '' : errorSync ? 'err' : (C.cambios || sincronizando) ? 'pend' : 'ok';
+  b.title = !configurado() ? 'Sincronización sin configurar' : errorSync ? 'Error: ' + errorSync : C.cambios ? 'Cambios sin subir' : 'Sincronizado · ' + cuando(C.ultimaSync);
+}
+function fusionar(a, b) {
+  const borr = { ...(a.borrados || {}) };
+  for (const [id, t] of Object.entries(b.borrados || {})) borr[id] = Math.max(borr[id] || 0, t);
+  const out = { ingresos:{}, gastos:{}, borrados:borr, fotosBorradas:a.fotosBorradas || {} };
+  for (const col of ['ingresos', 'gastos']) {
+    const A = a[col] || {}, B = b[col] || {};
+    for (const id of new Set([...Object.keys(A), ...Object.keys(B)])) {
+      const x = A[id], y = B[id];
+      const r = !x ? y : !y ? x : ((y.act || 0) > (x.act || 0) ? y : x);
+      if (borr[id] && borr[id] >= (r.act || 0)) continue;
+      out[col][id] = r;
+    }
+  }
+  for (const [id, g] of Object.entries(out.gastos)) if (!out.ingresos[g.ingresoId]) delete out.gastos[id];
+  const limite = ahora() - 400 * 864e5; // olvida marcas de borrado de más de ~13 meses
+  for (const [id, t] of Object.entries(out.borrados)) if (t < limite) delete out.borrados[id];
+  return out;
+}
+const soloDatos = d => ({ ingresos:d.ingresos, gastos:d.gastos, borrados:d.borrados });
+
+async function sincronizar(manual = false) {
+  if (!configurado()) { if (manual) { toast('Configura la sincronización en Ajustes'); location.hash = '#/ajustes'; } return; }
+  if (sincronizando) { otraVez = true; return; }
+  if (!navigator.onLine) { errorSync = 'sin conexión'; estadoSync(); if (manual) toast('Sin conexión: se sincroniza al volver internet'); return; }
+  sincronizando = true; errorSync = ''; estadoSync();
+  try {
+    // 1. Subir comprobantes nuevos
+    const refs = fotosReferenciadas(); const subidas = [];
+    for (const k of await idb.keys('fotos')) {
+      const f = await idb.get('fotos', k); if (!f) continue;
+      if (!refs.has(k)) { await idb.del('fotos', k); continue; }
+      if (f.pendiente) {
+        await escribirArchivo(`comprobantes/${k}.bin`, await cifrar(new Uint8Array(await f.blob.arrayBuffer())), null, 'Subir comprobante');
+        subidas.push(k);
+      }
+    }
+    // 2. Borrar comprobantes eliminados
+    for (const fid of Object.keys(D.fotosBorradas)) {
+      await borrarArchivo(`comprobantes/${fid}.bin`, 'Eliminar comprobante');
+      delete D.fotosBorradas[fid]; C.pendienteCompactar = true; persistir();
+    }
+    // 3. Fusionar y subir los datos
+    for (let intento = 0; ; intento++) {
+      const rem = await leerArchivo('datos.bin');
+      let remoto = null;
+      if (rem) { remoto = JSON.parse(dec.decode(await descomprimir(await descifrar(rem.bytes)))); D = fusionar(D, remoto); persistir(); }
+      if (remoto && estable(soloDatos(remoto)) === estable(soloDatos(D))) break;
+      try { await escribirArchivo('datos.bin', await cifrar(await comprimir(enc.encode(JSON.stringify(soloDatos(D))))), rem && rem.sha, 'Actualizar datos'); break; }
+      catch (e) { if ((e.status === 409 || e.status === 422) && intento < 3) continue; throw e; }
+    }
+    // 4. Marcar comprobantes como subidos (solo después de guardar los datos) y limpiar caché local
+    const refs2 = fotosReferenciadas();
+    for (const k of subidas) { const f = await idb.get('fotos', k); if (f) { f.pendiente = false; await idb.set('fotos', k, f); } }
+    for (const k of await idb.keys('fotos')) if (!refs2.has(k)) { const f = await idb.get('fotos', k); if (f && !f.pendiente) await idb.del('fotos', k); }
+    C.ultimaSync = ahora(); C.cambios = false; guardarCfg();
+    // 5. Compactar el historial como máximo una vez al mes cuando hubo borrados
+    if (C.pendienteCompactar && ahora() - C.ultimaCompactacion > 30 * 864e5) {
+      try { await compactar(); } catch (e) { console.warn('compactar', e); }
+    }
+    if (manual) toast('Sincronizado');
+  } catch (e) {
+    console.error(e); errorSync = e.message || String(e);
+    if (manual) toast('No se pudo sincronizar: ' + errorSync, 5000);
+  } finally {
+    sincronizando = false; estadoSync(); render(true);
+    if (otraVez) { otraVez = false; programarSync(); }
+  }
+}
+
+// Reemplaza toda la historia del repositorio por un único commit con solo los archivos vigentes.
+// Así los comprobantes borrados dejan de ocupar espacio en GitHub.
+async function compactar() {
+  const r = await gh(`/git/ref/heads/${encodeURIComponent(C.branch)}`, { permitir404:false });
+  const commit = await gh(`/git/commits/${r.object.sha}`, { permitir404:false });
+  const arbol = await gh(`/git/trees/${commit.tree.sha}?recursive=1`, { permitir404:false });
+  const refs = fotosReferenciadas();
+  const entradas = arbol.tree.filter(e => e.type === 'blob').filter(e => {
+    const m = e.path.match(/^comprobantes\/(.+)\.bin$/); return !m || refs.has(m[1]);
+  }).map(e => ({ path:e.path, mode:e.mode, type:'blob', sha:e.sha }));
+  const nuevo = await gh('/git/trees', { method:'POST', body:{ tree:entradas }, permitir404:false });
+  const c = await gh('/git/commits', { method:'POST', body:{ message:'Historial compactado por Bolsillo', tree:nuevo.sha, parents:[] }, permitir404:false });
+  await gh(`/git/refs/heads/${encodeURIComponent(C.branch)}`, { method:'PATCH', body:{ sha:c.sha, force:true }, permitir404:false });
+  C.ultimaCompactacion = ahora(); C.pendienteCompactar = false; guardarCfg();
+  return arbol.tree.filter(e => e.type === 'blob').length - entradas.length;
+}
+
+/* ---------- comprobantes ---------- */
+async function blobFoto(fid) {
+  const f = await idb.get('fotos', fid); if (f) return f.blob;
+  if (!configurado()) throw new Error('Este comprobante se subió desde otro dispositivo. Configura la sincronización para verlo.');
+  const r = await leerArchivo(`comprobantes/${fid}.bin`);
+  if (!r) throw new Error('El comprobante todavía no está en GitHub. Sincroniza el dispositivo desde donde lo subiste.');
+  const bytes = await descifrar(r.bytes);
+  const blob = new Blob([bytes], { type:tipoImagen(bytes) });
+  await idb.set('fotos', fid, { blob, pendiente:false, size:blob.size });
+  return blob;
+}
+function elegirImagen() {
+  return new Promise(res => {
+    const inp = $('#filePick'); inp.value = '';
+    inp.onchange = async () => { const f = inp.files[0]; if (!f) return res(null);
+      try { toast('Procesando imagen…', 1500); res(await comprimirImagen(f)); } catch (e) { toast(e.message); res(null); } };
+    inp.click();
+  });
+}
+function buscarRegistro(tipo, id) { return tipo === 'i' ? D.ingresos[id] : D.gastos[id]; }
+
+async function verFoto(tipo, id) {
+  const r = buscarRegistro(tipo, id); if (!r) return;
+  if (!r.foto) { const b = await elegirImagen(); if (!b) return; await ponerFoto(r, b); guardarDatos(); render(); toast('Comprobante guardado'); return; }
+  const dlg = $('#dlgFoto'); let url = null;
+  const pintar = async () => {
+    dlg.innerHTML = `<div class="visor">
+      <div class="area"><div class="msg">Cargando comprobante…</div></div>
+      <div class="barra-v">
+        <button class="btn chico" data-a="cambiar">${I.foto} Reemplazar</button>
+        <button class="btn chico peligro" data-a="quitar">${I.borrar} Eliminar</button>
+        <button class="btn chico" data-a="bajar">${I.bajar} Descargar</button>
+        <button class="btn chico prim" data-a="cerrar">Cerrar</button>
+      </div></div>`;
+    try {
+      const blob = await blobFoto(r.foto.id); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
+      $('.area', dlg).innerHTML = `<img src="${url}" alt="Comprobante">`;
+    } catch (e) { $('.area', dlg).innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+  };
+  dlg.onclick = async ev => {
+    if (ev.target === dlg) return dlg.close();
+    const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    if (a === 'cerrar') dlg.close();
+    if (a === 'bajar' && url) { const l = document.createElement('a'); l.href = url; l.download = `comprobante-${r.fecha}.${(await blobFoto(r.foto.id)).type.split('/')[1]}`; l.click(); }
+    if (a === 'cambiar') { const b = await elegirImagen(); if (!b) return; await ponerFoto(r, b); guardarDatos(); render(); pintar(); toast('Comprobante reemplazado'); }
+    if (a === 'quitar') {
+      if (!await confirmar('¿Eliminar este comprobante?', 'El movimiento se conserva; solo se borra la foto. Luego puedes subir otra.', 'Eliminar')) return;
+      quitarFoto(r); guardarDatos(); dlg.close(); render(); toast('Comprobante eliminado');
+    }
+  };
+  dlg.onclose = () => { if (url) URL.revokeObjectURL(url); };
+  dlg.showModal(); pintar();
+}
+
+/* ---------- diálogos ---------- */
+function confirmar(titulo, texto, boton = 'Aceptar', escribir = '') {
+  return new Promise(res => {
+    const d = $('#dlgConf');
+    d.innerHTML = `<form class="dlg" method="dialog"><h3>${esc(titulo)}</h3><p style="margin:0 0 12px;color:var(--muted)">${texto}</p>
+      ${escribir ? `<label class="campo"><span>Escribe ${esc(escribir)} para confirmar</span><input name="w" autocomplete="off"></label>` : ''}
+      <div class="pie"><div class="der"><button class="btn" value="no">Cancelar</button><button class="btn ${/elimin|borr/i.test(boton) ? 'peligro' : 'prim'}" value="si">${esc(boton)}</button></div></div></form>`;
+    d.returnValue = '';
+    d.onclose = () => res(d.returnValue === 'si' && (!escribir || d.querySelector('[name=w]').value.trim().toUpperCase() === escribir));
+    d.showModal();
+  });
+}
+
+function campoFoto(r) {
+  return `<label class="campo"><span>Comprobante (opcional)</span></label><div class="foto-box" id="fbox"></div>`;
+}
+function montarCampoFoto(form, r) {
+  const st = { accion:'mantener', blob:null }; let url = null;
+  const box = $('#fbox', form);
+  const pintar = async () => {
+    const hay = st.accion === 'nueva' || (st.accion === 'mantener' && r && r.foto);
+    if (url) { URL.revokeObjectURL(url); url = null; }
+    let img = '';
+    if (st.accion === 'nueva') { url = URL.createObjectURL(st.blob); img = `<img src="${url}" alt="">`; }
+    else if (hay) { try { const f = await idb.get('fotos', r.foto.id); if (f) { url = URL.createObjectURL(f.blob); img = `<img src="${url}" alt="">`; } } catch {} }
+    box.innerHTML = `${img}<div class="t">${hay ? (st.accion === 'nueva' ? 'Nueva imagen · ' + tam(st.blob.size) : 'Ya tiene comprobante') : 'Sin comprobante'}</div>
+      <div class="bs"><button type="button" class="btn chico" data-f="sub">${I.foto} ${hay ? 'Cambiar' : 'Subir foto'}</button>
+      ${hay ? `<button type="button" class="btn chico peligro" data-f="qui">Quitar</button>` : ''}</div>`;
+  };
+  box.onclick = async ev => {
+    const f = ev.target.closest('[data-f]')?.dataset.f; if (!f) return;
+    if (f === 'sub') { const b = await elegirImagen(); if (b) { st.accion = 'nueva'; st.blob = b; pintar(); } }
+    if (f === 'qui') { st.accion = (r && r.foto) ? 'quitar' : 'mantener'; st.blob = null; pintar(); }
+  };
+  pintar();
+  return st;
+}
+async function aplicarFoto(r, st, t) {
+  if (st.accion === 'nueva') await ponerFoto(r, st.blob, t);
+  else if (st.accion === 'quitar') quitarFoto(r, t);
+}
+
+function formIngreso(id) {
+  const r = id ? D.ingresos[id] : null;
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form class="dlg" novalidate>
+    <h3>${r ? 'Editar ingreso' : 'Nuevo ingreso'}</h3>
+    <div class="dos">
+      <label class="campo"><span>Fecha</span><input type="date" name="fecha" required value="${r ? r.fecha : hoy()}"></label>
+      <label class="campo"><span>Moneda</span><select name="moneda"><option>COP</option><option ${r && r.moneda === 'USD' ? 'selected' : ''}>USD</option></select></label>
+    </div>
+    <label class="campo"><span>Monto recibido</span><input name="monto" inputmode="decimal" placeholder="0" required value="${r ? String(r.monto).replace('.', ',') : ''}"></label>
+    <label class="campo"><span>¿De dónde viene?</span><input name="origen" placeholder="Ej. Salario, transferencia de mamá, beca…" value="${esc(r?.origen)}"></label>
+    <label class="campo"><span>Nota</span><textarea name="nota" placeholder="Opcional">${esc(r?.nota)}</textarea></label>
+    ${campoFoto(r)}
+    <div class="pie">${r ? `<button type="button" class="btn peligro" data-x="borrar">${I.borrar} Eliminar</button>` : ''}
+      <div class="der"><button type="button" class="btn" data-x="cancelar">Cancelar</button><button class="btn prim">Guardar</button></div></div>
+  </form>`;
+  const form = $('form', dlg); const fst = montarCampoFoto(form, r);
+  form.onclick = async ev => {
+    const x = ev.target.closest('[data-x]')?.dataset.x;
+    if (x === 'cancelar') dlg.close();
+    if (x === 'borrar') {
+      const n = gastosDe(id).length;
+      if (!await confirmar('¿Eliminar este ingreso?', `Se borrará el ingreso${n ? ` y sus ${n} movimiento${n > 1 ? 's' : ''}` : ''}, con sus comprobantes. No se puede deshacer.`, 'Eliminar')) return;
+      borrarIngreso(id); guardarDatos(); dlg.close(); location.hash = '#/'; toast('Ingreso eliminado');
+    }
+  };
+  form.onsubmit = async ev => {
+    ev.preventDefault(); const f = new FormData(form); const monto = parseMonto(f.get('monto'));
+    if (!f.get('fecha')) return toast('Pon la fecha');
+    if (!(monto > 0)) return toast('Escribe un monto válido');
+    const t = ahora(); const rec = r || { id:uid(), creado:t, foto:null };
+    Object.assign(rec, { fecha:f.get('fecha'), moneda:f.get('moneda'), monto, origen:f.get('origen').trim(), nota:f.get('nota').trim(), act:t });
+    await aplicarFoto(rec, fst, t);
+    D.ingresos[rec.id] = rec; guardarDatos(); dlg.close();
+    if (!r) location.hash = '#/i/' + rec.id; else render();
+    toast(r ? 'Ingreso actualizado' : 'Ingreso guardado');
+  };
+  dlg.showModal();
+}
+
+function formGasto(ingresoId, id) {
+  const r = id ? D.gastos[id] : null; const ing = D.ingresos[ingresoId];
+  const lugares = [...new Set(Object.values(D.gastos).sort((a, b) => (b.act || 0) - (a.act || 0)).map(g => g.lugar).filter(Boolean))].slice(0, 40);
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form class="dlg" novalidate>
+    <h3>${r ? 'Editar movimiento' : 'Nuevo movimiento'}</h3>
+    <div class="dos">
+      <label class="campo"><span>Fecha</span><input type="date" name="fecha" required value="${r ? r.fecha : hoy()}"></label>
+      <label class="campo"><span>Monto (${ing.moneda})</span><input name="monto" inputmode="decimal" placeholder="0" required value="${r ? String(r.monto).replace('.', ',') : ''}"></label>
+    </div>
+    <label class="campo"><span>Establecimiento</span><input name="lugar" list="lugares" placeholder="Ej. D1, Rappi, arriendo…" value="${esc(r?.lugar)}" autocomplete="off"></label>
+    <datalist id="lugares">${lugares.map(l => `<option value="${esc(l)}">`).join('')}</datalist>
+    <label class="campo"><span>Nota</span><textarea name="nota" placeholder="Opcional">${esc(r?.nota)}</textarea></label>
+    ${campoFoto(r)}
+    <div class="pie">${r ? `<button type="button" class="btn peligro" data-x="borrar">${I.borrar} Eliminar</button>` : ''}
+      <div class="der"><button type="button" class="btn" data-x="cancelar">Cancelar</button><button class="btn prim">Guardar</button></div></div>
+  </form>`;
+  const form = $('form', dlg); const fst = montarCampoFoto(form, r);
+  form.onclick = async ev => {
+    const x = ev.target.closest('[data-x]')?.dataset.x;
+    if (x === 'cancelar') dlg.close();
+    if (x === 'borrar') {
+      if (!await confirmar('¿Eliminar este movimiento?', 'Se borra también su comprobante. No se puede deshacer.', 'Eliminar')) return;
+      borrarGasto(id); guardarDatos(); dlg.close(); render(); toast('Movimiento eliminado');
+    }
+  };
+  form.onsubmit = async ev => {
+    ev.preventDefault(); const f = new FormData(form); const monto = parseMonto(f.get('monto'));
+    if (!f.get('fecha')) return toast('Pon la fecha');
+    if (!(monto > 0)) return toast('Escribe un monto válido');
+    if (!f.get('lugar').trim()) return toast('Escribe el establecimiento');
+    const t = ahora(); const rec = r || { id:uid(), ingresoId, creado:t, foto:null };
+    Object.assign(rec, { fecha:f.get('fecha'), monto, lugar:f.get('lugar').trim(), nota:f.get('nota').trim(), act:t });
+    await aplicarFoto(rec, fst, t);
+    D.gastos[rec.id] = rec; guardarDatos(); dlg.close(); render();
+    toast(r ? 'Movimiento actualizado' : 'Movimiento guardado');
+  };
+  dlg.showModal();
+}
+
+/* ---------- vistas ---------- */
+const chipFoto = (tipo, r) => r.foto
+  ? `<button class="chip si" data-foto="${tipo}:${r.id}">${I.clip} Ver comprobante</button>`
+  : `<button class="chip no" data-foto="${tipo}:${r.id}">${I.mas} Sin comprobante</button>`;
+
+function vistaInicio() {
+  const ings = Object.values(D.ingresos).sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0));
+  if (!ings.length) return `<div class="vacio"><b>Aún no hay ingresos</b>Registra el dinero que recibes con <b style="display:inline">+ Ingreso</b>. Luego entra a cada uno para anotar en qué se fue.</div>`;
+  const disp = {}, mesAct = hoy().slice(0, 7), gastMes = {};
+  for (const i of ings) { const t = totales(i); disp[i.moneda] = (disp[i.moneda] || 0) + t.disponible; }
+  for (const g of Object.values(D.gastos)) if (g.fecha.startsWith(mesAct)) { const m = D.ingresos[g.ingresoId]?.moneda || 'COP'; gastMes[m] = (gastMes[m] || 0) + g.monto; }
+  const lista = m => Object.keys(m).length ? Object.entries(m).map(([k, v]) => `<div>${dinero(v, k)}</div>`).join('') : dinero(0);
+  let html = `<section class="card resumen"><div><div class="k">Disponible</div><div class="v">${lista(disp)}</div></div><div><div class="k">Gastado este mes</div><div class="v">${lista(gastMes)}</div></div></section>`;
+  let mes = '';
+  for (const i of ings) {
+    const m = i.fecha.slice(0, 7); if (m !== mes) { mes = m; html += `<div class="mes-h">${fMes(i.fecha)}</div>`; }
+    const t = totales(i); const pct = i.monto ? Math.min(100, t.gastado / i.monto * 100) : 0; const d = fechaDe(i.fecha);
+    html += `<article class="card ingreso" data-ir="${i.id}">
+      <div class="fecha-b"><span class="d">${d.getDate()}</span><span class="m">${d.toLocaleDateString('es-CO', { month:'short' }).replace('.', '')}</span></div>
+      <div class="cuerpo">
+        <div class="fila"><strong>${esc(i.origen || 'Ingreso')}</strong><span class="monto">${dinero(i.monto, i.moneda)}</span></div>
+        <div class="barra ${t.disponible < 0 ? 'exceso' : ''}"><i style="width:${t.disponible < 0 ? 100 : pct}%"></i></div>
+        <div class="fila sub"><span>${t.gs.length} movimiento${t.gs.length === 1 ? '' : 's'}${i.foto ? ' · 📎' : ''}</span><span class="disp ${t.disponible < 0 ? 'neg' : ''}">${t.disponible < 0 ? 'Excedido ' + dinero(-t.disponible, i.moneda) : 'Quedan ' + dinero(t.disponible, i.moneda)}</span></div>
+      </div></article>`;
+  }
+  return html;
+}
+
+function vistaIngreso(id) {
+  const i = D.ingresos[id];
+  if (!i) return `<div class="vacio"><b>Este ingreso ya no existe</b>Puede que se haya eliminado desde otro dispositivo.<br><br><a href="#/" class="btn">Volver</a></div>`;
+  const t = totales(i);
+  let html = `<section class="card cabeza">
+    <div class="sub" style="margin:0">${fLarga(i.fecha)}</div>
+    <div class="fila" style="margin-top:4px"><strong style="font-size:17px">${esc(i.origen || 'Ingreso')}</strong></div>
+    <div class="grande">${dinero(i.monto, i.moneda)}</div>
+    ${i.nota ? `<div class="sub">${esc(i.nota)}</div>` : ''}
+    <div class="tri"><div><div class="k">Gastado</div><div class="v">${dinero(t.gastado, i.moneda)}</div></div>
+      <div><div class="k">${t.disponible < 0 ? 'Excedido' : 'Disponible'}</div><div class="v ${t.disponible < 0 ? 'neg-t' : ''}" style="${t.disponible >= 0 ? 'color:var(--ok)' : ''}">${dinero(Math.abs(t.disponible), i.moneda)}</div></div></div>
+    <div class="acciones">${chipFoto('i', i).replace('chip', 'chip btn')}
+      <button class="btn chico" data-edit-i="${i.id}">${I.editar} Editar</button></div>
+  </section>
+  <div class="h2"><h2>Movimientos</h2><span class="sub" style="margin:0">${t.gs.length}</span></div>`;
+  if (!t.gs.length) html += `<div class="card vacio" style="padding:28px">Todavía no hay movimientos.<br>Usa <b style="display:inline">+ Movimiento</b> para anotar en qué gastaste este dinero.</div>`;
+  else html += `<ul class="card lista">${t.gs.map(g => `<li class="mov">
+      <div class="mov-main" data-edit-g="${g.id}"><div class="lugar">${esc(g.lugar)}</div><div class="meta">${fCorta(g.fecha)}${g.nota ? ' · ' + esc(g.nota) : ''}</div></div>
+      <div class="mov-der"><div class="monto neg-t">−${dinero(g.monto, i.moneda)}</div>${chipFoto('g', g)}</div></li>`).join('')}</ul>`;
+  return html;
+}
+
+async function vistaAjustes() {
+  let fotosLocal = 0, nLocal = 0, pend = 0;
+  try { for (const k of await idb.keys('fotos')) { const f = await idb.get('fotos', k); if (f) { fotosLocal += f.size || f.blob.size; nLocal++; if (f.pendiente) pend++; } } } catch {}
+  const refs = fotosReferenciadas(); let fotosTot = 0;
+  for (const c of ['ingresos', 'gastos']) for (const r of Object.values(D[c])) if (r.foto) fotosTot += r.foto.size || 0;
+  const L = C.limpieza; const conf = configurado();
+  return `
+  <section class="card sec">
+    <h2>Sincronización con GitHub</h2>
+    <p class="ay">Los datos y los comprobantes se guardan cifrados en un repositorio privado tuyo, así tienes lo mismo en el PC y en el celular.</p>
+    ${conf ? `
+      <div class="linea"><span>Estado</span><span class="estado ok"><i></i>Conectado</span></div>
+      <div class="linea"><span>Repositorio</span><span>${esc(C.owner)}/${esc(C.repo)}</span></div>
+      <div class="linea"><span>Última sincronización</span><span>${cuando(C.ultimaSync)}</span></div>
+      ${errorSync ? `<div class="linea"><span>Último error</span><span style="color:var(--neg)">${esc(errorSync)}</span></div>` : ''}
+      <div class="acciones"><button class="btn prim" data-aj="sync">${I.sync} Sincronizar ahora</button><button class="btn" data-aj="desconectar">Desconectar este dispositivo</button></div>`
+    : `<form id="fConectar">
+      <div class="dos"><label class="campo"><span>Usuario de GitHub</span><input name="owner" required value="${esc(C.owner)}" autocapitalize="off" autocomplete="off"></label>
+      <label class="campo"><span>Repositorio privado</span><input name="repo" required value="${esc(C.repo)}" autocapitalize="off" autocomplete="off"></label></div>
+      <label class="campo"><span>Token (fine-grained, Contents: Read and write)</span><input name="token" type="password" required autocomplete="off" placeholder="github_pat_…"></label>
+      <label class="campo"><span>Contraseña de cifrado</span><input name="pass" type="password" required autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres"></label>
+      <p class="nota-p">Usa la misma contraseña en todos tus dispositivos. Si la olvidas, no hay forma de recuperar los datos.</p>
+      <div class="acciones"><button class="btn prim">Conectar</button></div></form>`}
+  </section>
+
+  <section class="card sec">
+    <h2>Espacio</h2>
+    <div class="linea"><span>Comprobantes registrados</span><span>${refs.size} · ${tam(fotosTot)}</span></div>
+    <div class="linea"><span>Guardados en este dispositivo</span><span>${nLocal} · ${tam(fotosLocal)}${pend ? ` (${pend} sin subir)` : ''}</span></div>
+    ${conf ? `<div class="linea"><span>Tamaño del repositorio</span><span id="tamRepo">consultando…</span></div>
+    <div class="linea"><span>Historial compactado</span><span>${cuando(C.ultimaCompactacion)}</span></div>
+    <p class="nota-p">Cuando borras un comprobante, git lo sigue guardando en el historial. "Compactar" deja el repositorio solo con lo vigente y libera ese espacio (GitHub puede tardar unas horas en reflejar el nuevo tamaño).</p>
+    <div class="acciones"><button class="btn" data-aj="compactar">Compactar historial ahora</button></div>` : ''}
+  </section>
+
+  <section class="card sec">
+    <h2>Limpieza automática</h2>
+    <p class="ay">Borra sola lo que tenga más de cierta antigüedad. Se revisa una vez al día al abrir la app.</p>
+    <label class="switch"><span>Activar limpieza automática</span><input type="checkbox" id="lAct" ${L.activa ? 'checked' : ''}></label>
+    <div class="dos">
+      <label class="campo"><span>Qué borrar</span><select id="lModo"><option value="fotos" ${L.modo === 'fotos' ? 'selected' : ''}>Solo los comprobantes</option><option value="todo" ${L.modo === 'todo' ? 'selected' : ''}>Ingresos y movimientos completos</option></select></label>
+      <label class="campo"><span>Más antiguos de</span><select id="lMeses">${[1, 2, 3, 6, 12].map(m => `<option value="${m}" ${L.meses === m ? 'selected' : ''}>${m} ${m === 1 ? 'mes' : 'meses'}</option>`).join('')}</select></label>
+    </div>
+    <div class="linea"><span>Última limpieza</span><span>${cuando(C.ultimaLimpieza)}</span></div>
+    <p class="nota-p">${L.modo === 'todo' ? 'Un ingreso se borra cuando él y todos sus movimientos tienen más de la antigüedad elegida.' : 'Los ingresos y movimientos se conservan; solo desaparecen las fotos viejas.'}</p>
+  </section>
+
+  <section class="card sec">
+    <h2>Eliminar datos</h2>
+    <p class="ay">Para liberar espacio a mano. Lo borrado no se puede recuperar.</p>
+    <div class="fila-in"><label class="campo"><span>Comprobantes anteriores a</span><input type="date" id="dFotos" value="${fechaCorte(3)}"></label><button class="btn peligro" data-aj="borrarFotos">Borrar comprobantes</button></div>
+    <div class="fila-in"><label class="campo"><span>Registros anteriores a</span><input type="date" id="dTodo" value="${fechaCorte(3)}"></label><button class="btn peligro" data-aj="borrarRegs">Borrar registros</button></div>
+    <div class="acciones" style="margin-top:16px"><button class="btn peligro" data-aj="borrarTodo">${I.borrar} Borrar absolutamente todo</button></div>
+  </section>
+
+  <section class="card sec">
+    <h2>Copia de seguridad</h2>
+    <p class="ay">Un archivo con tus ingresos y movimientos (sin fotos), sin cifrar.</p>
+    <div class="acciones"><button class="btn" data-aj="exportar">${I.bajar} Exportar</button><button class="btn" data-aj="importar">Importar</button></div>
+  </section>
+  <p class="nota-p" style="text-align:center">Bolsillo ${VERSION}</p>`;
+}
+
+async function accionAjustes(a) {
+  if (a === 'sync') return sincronizar(true);
+  if (a === 'desconectar') {
+    if (!await confirmar('¿Desconectar este dispositivo?', 'Se olvidan el token y la llave aquí. Tus datos en GitHub y en este dispositivo no se borran.', 'Desconectar')) return;
+    await desconectar(); render(); return;
+  }
+  if (a === 'compactar') {
+    if (!configurado()) return;
+    if (!await confirmar('¿Compactar el historial?', 'Se reemplaza el historial de git del repositorio de datos por una sola versión con lo vigente. Haz esto con los demás dispositivos ya sincronizados.', 'Compactar')) return;
+    try { await sincronizar(); const n = await compactar(); toast(`Historial compactado${n ? ` · ${n} archivo${n > 1 ? 's' : ''} huérfano${n > 1 ? 's' : ''} eliminados` : ''}`); }
+    catch (e) { toast('No se pudo compactar: ' + e.message, 5000); }
+    return render();
+  }
+  if (a === 'borrarFotos' || a === 'borrarRegs') {
+    const corte = $(a === 'borrarFotos' ? '#dFotos' : '#dTodo').value; if (!corte) return toast('Elige una fecha');
+    const modo = a === 'borrarFotos' ? 'fotos' : 'todo';
+    let n = 0;
+    if (modo === 'fotos') { for (const c of ['ingresos', 'gastos']) for (const r of Object.values(D[c])) if (r.foto && r.fecha < corte) n++; }
+    else for (const i of Object.values(D.ingresos)) { const u = [i.fecha, ...gastosDe(i.id).map(g => g.fecha)].sort().pop(); if (u < corte) n++; }
+    if (!n) return toast('No hay nada anterior a esa fecha');
+    const que = modo === 'fotos' ? `${n} comprobante${n > 1 ? 's' : ''}` : `${n} ingreso${n > 1 ? 's' : ''} con sus movimientos y comprobantes`;
+    if (!await confirmar('¿Borrar datos antiguos?', `Se borrarán ${que} anteriores al ${fLarga(corte)}. No se puede deshacer.`, 'Borrar')) return;
+    limpiarAntesDe(corte, modo); render(); toast('Listo'); return;
+  }
+  if (a === 'borrarTodo') {
+    if (!await confirmar('¿Borrar absolutamente todo?', 'Se eliminan todos los ingresos, movimientos y comprobantes, aquí y en GitHub (al sincronizar).', 'Borrar todo', 'BORRAR')) return;
+    const t = ahora(); for (const id of Object.keys(D.ingresos)) borrarIngreso(id, t);
+    guardarDatos(); render(); toast('Todo borrado'); return;
+  }
+  if (a === 'exportar') {
+    const blob = new Blob([JSON.stringify({ app:'bolsillo', version:VERSION, exportado:new Date().toISOString(), ingresos:D.ingresos, gastos:D.gastos }, null, 2)], { type:'application/json' });
+    const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = `bolsillo-${hoy()}.json`; l.click(); return;
+  }
+  if (a === 'importar') {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
+    inp.onchange = async () => {
+      try {
+        const j = JSON.parse(await inp.files[0].text()); if (!j.ingresos) throw new Error('Ese archivo no es una copia de Bolsillo');
+        for (const c of ['ingresos', 'gastos']) for (const r of Object.values(j[c] || {})) r.foto = D[c][r.id]?.foto || null;
+        D = fusionar(D, { ingresos:j.ingresos, gastos:j.gastos || {}, borrados:{} }); guardarDatos(); render(); toast('Copia importada');
+      } catch (e) { toast(e.message, 4000); }
+    };
+    inp.click();
+  }
+}
+
+/* ---------- router ---------- */
+let ultimaVista = '';
+async function render(silencioso = false) {
+  if (silencioso && ($('#dlg').open || $('#dlgFoto').open || $('#dlgConf').open)) return;
+  const h = location.hash.slice(1) || '/'; const m = h.match(/^\/i\/(.+)$/);
+  const vista = $('#vista'), fab = $('#fab');
+  const y = (silencioso && h === ultimaVista) ? scrollY : 0;
+  $('#btnAtras').hidden = h === '/';
+  if (h === '/ajustes') {
+    if (silencioso && h === ultimaVista && vista.contains(document.activeElement) && document.activeElement.matches('input')) return;
+    $('#titulo').textContent = 'Ajustes'; fab.hidden = true;
+    vista.innerHTML = await vistaAjustes();
+    if (configurado()) gh('').then(i => { const e = $('#tamRepo'); if (e && i) e.textContent = tam(i.size * 1024); }).catch(() => { const e = $('#tamRepo'); if (e) e.textContent = 'no disponible'; });
+  } else if (m) {
+    const i = D.ingresos[m[1]];
+    $('#titulo').textContent = i ? (i.origen || 'Ingreso') : 'Ingreso';
+    fab.hidden = !i; fab.innerHTML = `${I.mas} Movimiento`; fab.onclick = () => formGasto(m[1]);
+    vista.innerHTML = vistaIngreso(m[1]);
+  } else {
+    $('#titulo').textContent = 'Bolsillo'; fab.hidden = false;
+    fab.innerHTML = `${I.mas} Ingreso`; fab.onclick = () => formIngreso();
+    vista.innerHTML = vistaInicio();
+  }
+  ultimaVista = h; scrollTo(0, y);
+}
+
+$('#vista').addEventListener('click', ev => {
+  const e = ev.target;
+  const foto = e.closest('[data-foto]'); if (foto) { ev.stopPropagation(); const [t, id] = foto.dataset.foto.split(':'); return verFoto(t, id); }
+  const ir = e.closest('[data-ir]'); if (ir) return location.hash = '#/i/' + ir.dataset.ir;
+  const ei = e.closest('[data-edit-i]'); if (ei) return formIngreso(ei.dataset.editI);
+  const eg = e.closest('[data-edit-g]'); if (eg) { const g = D.gastos[eg.dataset.editG]; return formGasto(g.ingresoId, g.id); }
+  const aj = e.closest('[data-aj]'); if (aj) return accionAjustes(aj.dataset.aj);
+});
+$('#vista').addEventListener('change', async ev => {
+  const id = ev.target.id;
+  if (id === 'lAct' || id === 'lModo' || id === 'lMeses') {
+    const nuevo = { activa:$('#lAct').checked, modo:$('#lModo').value, meses:+$('#lMeses').value };
+    if (nuevo.activa && (!C.limpieza.activa || nuevo.modo !== C.limpieza.modo || nuevo.meses !== C.limpieza.meses)) {
+      const que = nuevo.modo === 'fotos' ? 'los comprobantes' : 'los ingresos y movimientos completos';
+      if (!await confirmar('¿Activar limpieza automática?', `Desde hoy se borrarán solos ${que} con más de ${nuevo.meses} ${nuevo.meses === 1 ? 'mes' : 'meses'}, sin preguntar. No se puede deshacer.`, 'Activar')) return render();
+      C.limpieza = nuevo; C.ultimaLimpieza = 0; guardarCfg();
+      const n = limpiezaAuto(); toast(n ? `Limpieza hecha: ${n} elemento${n > 1 ? 's' : ''} borrado${n > 1 ? 's' : ''}` : 'Limpieza automática activada');
+    } else { C.limpieza = nuevo; guardarCfg(); }
+    render();
+  }
+});
+$('#vista').addEventListener('submit', async ev => {
+  if (ev.target.id !== 'fConectar') return;
+  ev.preventDefault(); const f = new FormData(ev.target); const b = $('button', ev.target);
+  if (String(f.get('pass')).length < 8) return toast('La contraseña debe tener al menos 8 caracteres');
+  b.disabled = true; b.textContent = 'Conectando…';
+  try { await conectar(f.get('owner').trim(), f.get('repo').trim(), f.get('token').trim(), f.get('pass')); toast('Conectado'); await sincronizar(); }
+  catch (e) { toast(e.message, 5000); b.disabled = false; b.textContent = 'Conectar'; return; }
+  render();
+});
+
+$('#btnAtras').innerHTML = I.atras; $('#btnAjustes').innerHTML = I.ajustes; $('#btnSync').insertAdjacentHTML('beforeend', I.sync);
+$('#btnAtras').onclick = () => { location.hash = '#/'; };
+$('#btnAjustes').onclick = () => location.hash = location.hash === '#/ajustes' ? '#/' : '#/ajustes';
+$('#btnSync').onclick = () => sincronizar(true);
+addEventListener('hashchange', () => render());
+addEventListener('online', () => sincronizar());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ahora() - C.ultimaSync > 60e3) sincronizar(); });
+addEventListener('storage', e => { if (e.key === LS_DATOS) { D = cargarDatos(); render(true); } });
+
+(async () => {
+  try { LLAVE = await idb.get('kv', 'llave') || null; } catch {}
+  const n = limpiezaAuto();
+  estadoSync(); render();
+  if (n) toast(`Limpieza automática: ${n} elemento${n > 1 ? 's' : ''} antiguo${n > 1 ? 's' : ''} borrado${n > 1 ? 's' : ''}`);
+  if (configurado()) sincronizar();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
